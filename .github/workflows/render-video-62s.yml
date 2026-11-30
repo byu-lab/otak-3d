@@ -2,7 +2,7 @@ name: Render Video 62s + VO
 
 # Video penuh 62 detik (1860 frame @ 30fps) yang sama panjangnya dengan VO,
 # dengan suara VO digabungkan ke MP4 akhir.
-# Render dipecah jadi 4 chunk paralel (masing-masing ~465 frame, ~2,7 jam),
+# Render dipecah jadi 8 chunk paralel (masing-masing ~233 frame, ~1,5-3 jam),
 # lalu satu job perakit menggabungkan semua frame + VO jadi otak-62s.mp4.
 # Dijalankan manual dari tab Actions (workflow_dispatch) — BUKAN otomatis.
 
@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 360
     strategy:
       matrix:
-        chunk: [1, 2, 3, 4]
+        chunk: [1, 2, 3, 4, 5, 6, 7, 8]
       fail-fast: false
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +30,7 @@ jobs:
       - name: Build scene (.blend)
         run: blender -b --python scene.py
 
-      - name: Render chunk ${{ matrix.chunk }} (465 frame)
+      - name: Render chunk ${{ matrix.chunk }} (~233 frame)
         env:
           CHUNK: ${{ matrix.chunk }}
         run: blender -b --python render_chunk.py
@@ -69,6 +69,26 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: frames-chunk-4
+          path: frames/
+      - name: Unduh frame chunk 5
+        uses: actions/download-artifact@v4
+        with:
+          name: frames-chunk-5
+          path: frames/
+      - name: Unduh frame chunk 6
+        uses: actions/download-artifact@v4
+        with:
+          name: frames-chunk-6
+          path: frames/
+      - name: Unduh frame chunk 7
+        uses: actions/download-artifact@v4
+        with:
+          name: frames-chunk-7
+          path: frames/
+      - name: Unduh frame chunk 8
+        uses: actions/download-artifact@v4
+        with:
+          name: frames-chunk-8
           path: frames/
 
       - name: Install ffmpeg
