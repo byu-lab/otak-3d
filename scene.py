@@ -156,7 +156,7 @@ sc.render.resolution_x = 1080
 sc.render.resolution_y = 1920
 sc.render.fps = 30
 sc.frame_start = 1
-sc.frame_end = 300
+sc.frame_end = 1860  # 62 detik @ 30fps — sama panjangnya dengan VO
 sc.view_settings.look = 'AgX - Base Contrast'
 sc.view_settings.exposure = 1.0
 
@@ -173,12 +173,13 @@ def pasang_kamera(sudut_deg, radius=11.0, tinggi=2.4):
     arah = TARGET - cam.location
     cam.rotation_euler = arah.to_track_quat('-Z', 'Y').to_euler()
 
-pasang_kamera(-16)
-cam.keyframe_insert(data_path="location", frame=1)
-cam.keyframe_insert(data_path="rotation_euler", frame=1)
-pasang_kamera(16)
-cam.keyframe_insert(data_path="location", frame=300)
-cam.keyframe_insert(data_path="rotation_euler", frame=300)
+# Kamera mengayun -16° -> +16° -> -16° -> +16° selama 62 detik
+# (tetap di belahan depan supaya teks STRES dan wajah bayangan
+# di gelembung pikiran selalu menghadap kamera).
+for fr, sudut in ((1, -16), (620, 16), (1240, -16), (1860, 16)):
+    pasang_kamera(sudut)
+    cam.keyframe_insert(data_path="location", frame=fr)
+    cam.keyframe_insert(data_path="rotation_euler", frame=fr)
 
 # simpan blend di samping script ini
 D = os.path.dirname(os.path.abspath(__file__))
