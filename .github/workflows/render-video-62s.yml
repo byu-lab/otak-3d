@@ -1,0 +1,95 @@
+name: Render Video 62s + VO
+
+# Video penuh 62 detik (1860 frame @ 30fps) yang sama panjangnya dengan VO,
+# dengan suara VO digabungkan ke MP4 akhir.
+# Render dipecah jadi 4 chunk paralel (masing-masing ~465 frame, ~2,7 jam),
+# lalu satu job perakit menggabungkan semua frame + VO jadi otak-62s.mp4.
+# Dijalankan manual dari tab Actions (workflow_dispatch) — BUKAN otomatis.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render-chunks:
+    name: Render chunk ${{ matrix.chunk }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      matrix:
+        chunk: [1, 2, 3, 4]
+      fail-fast: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Blender 4.5.0
+        run: |
+          wget -q https://download.blender.org/release/Blender4.5/blender-4.5.0-linux-x64.tar.xz
+          tar -xf blender-4.5.0-linux-x64.tar.xz
+          echo "$PWD/blender-4.5.0-linux-x64" >> $GITHUB_PATH
+
+      - name: Build scene (.blend)
+        run: blender -b --python scene.py
+
+      - name: Render chunk ${{ matrix.chunk }} (465 frame)
+        env:
+          CHUNK: ${{ matrix.chunk }}
+        run: blender -b --python render_chunk.py
+
+      - name: Upload frame chunk ${{ matrix.chunk }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames-chunk-${{ matrix.chunk }}
+          path: frames/*.png
+          retention-days: 1
+
+  assemble:
+    name: Rakit video + VO
+    runs-on: ubuntu-latest
+    needs: render-chunks
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unduh frame chunk 1
+        uses: actions/download-artifact@v4
+        with:
+          name: frames-chunk-1
+          path: frames/
+      - name: Unduh frame chunk 2
+        uses: actions/download-artifact@v4
+        with:
+          name: frames-chunk-2
+          path: frames/
+      - name: Unduh frame chunk 3
+        uses: actions/download-artifact@v4
+        with:
+          name: frames-chunk-3
+          path: frames/
+      - name: Unduh frame chunk 4
+        uses: actions/download-artifact@v4
+        with:
+          name: frames-chunk-4
+          path: frames/
+
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Encode MP4 + gabung VO
+        run: |
+          ls frames/*.png | wc -l
+          ffmpeg -y -framerate 30 -i frames/frame_%04d.png -i voice.wav -c:v libx264 -pix_fmt yuv420p -crf 20 -c:a aac -b:a 160k otak-62s.mp4
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 otak-62s.mp4
+
+      - name: Upload video 62s + VO
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-62s
+          path: otak-62s.mp4
+          retention-days: 7
+
+      - name: Upload frame cadangan
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames-1860
+          path: frames/*.png
+          retention-days: 1
